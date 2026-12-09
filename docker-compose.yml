@@ -1,0 +1,54 @@
+# Self-hosted fallback (VPS). Primary hosting is Vercel + managed Postgres; see docs/DEPLOY.md.
+# 1. cp .env.example .env.production and fill it (DATABASE_URL host = db; STORAGE_DRIVER=s3 or local with the volume).
+# 2. docker compose build && docker compose run --rm migrate && docker compose up -d
+services:
+  app:
+    build: { context: ., target: runner, args: { NEXT_PUBLIC_SITE_URL: "${NEXT_PUBLIC_SITE_URL}" } }
+    env_file: .env.production
+    environment: { APP_ENV: production }
+    depends_on: { db: { condition: service_healthy } }
+    volumes: [storage:/app/storage]
+    restart: unless-stopped
+
+  migrate:
+    build: { context: ., target: migrate }
+    env_file: .env.production
+    depends_on: { db: { condition: service_healthy } }
+    profiles: [tools]
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: varidhi
+      POSTGRES_USER: varidhi
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U varidhi -d varidhi"], interval: 10s, retries: 10 }
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment: { SITE_DOMAIN: "${SITE_DOMAIN:?set SITE_DOMAIN}" }
+    volumes: [./deploy/Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data, caddy_config:/config]
+    depends_on: [app]
+    restart: unless-stopped
+
+  # Housekeeping tick every 5 minutes (jobs, unpaid-order expiry, abandoned carts).
+  cron:
+    image: curlimages/curl:8.11.1
+    env_file: .env.production
+    entrypoint: ["/bin/sh", "-c", "while true; do curl -fsS -m 55 -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/jobs || true; echo; sleep 300; done"]
+    depends_on: [app]
+    restart: unless-stopped
+
+  # Nightly logical backup, 14 days kept on the host volume (copy off-site too: see docs/DEPLOY.md).
+  backup:
+    image: postgres:16-alpine
+    environment: { PGHOST: db, PGUSER: varidhi, PGDATABASE: varidhi, PGPASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: [./backups:/backups]
+    entrypoint: ["/bin/sh", "-c", "while true; do f=/backups/varidhi-$$(date +%Y%m%d-%H%M).dump; pg_dump -Fc -f $$f && echo backup $$f; find /backups -name '*.dump' -mtime +14 -delete; sleep 86400; done"]
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+
+volumes: { pgdata: {}, storage: {}, caddy_data: {}, caddy_config: {} }

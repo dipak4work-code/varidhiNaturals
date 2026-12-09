@@ -1,0 +1,12 @@
+node_modules
+.next
+.env
+.env.*
+!.env.example
+storage
+tools
+test-results
+playwright-report
+.lighthouseci
+assets-input
+*.log

@@ -1,0 +1,13 @@
+# Automatic HTTPS (Let's Encrypt) in front of the Next.js container.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000 {
+		# The app trusts X-Real-IP for rate limits (src/server/auth clientIp); set it from the real peer address
+		# so clients cannot spoof it.
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}

@@ -1,0 +1,870 @@
+// Varidhi Naturals — Phase 1 data model. See docs/PLAN.md §4.
+// Conventions:
+//   * Money is integer paise (Int). Prices are GST-inclusive.
+//   * Bilingual text uses paired columns: xxxEn / xxxHi.
+//   * Soft delete via deletedAt on Product, Variant, Combo, Coupon, Recipe, Banner.
+//   * Only src/server/services|auth|jobs and prisma/seed.ts may touch this client.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+model User {
+  id        String    @id @default(cuid())
+  phone     String    @unique // E.164, e.g. +919876543210
+  name      String?
+  email     String?
+  role      Role      @default(CUSTOMER)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  sessions         Session[]
+  addresses        Address[]
+  carts            Cart[]
+  orders           Order[]
+  subscriptions    Subscription[]
+  reviews          Review[]
+  deletionRequests AccountDeletionRequest[]
+  referrals        Referral[]               @relation("Referrer")
+  auditLogs        AuditLog[]
+  optIns           WhatsAppOptIn[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id // SHA-256 hex of the cookie token; the raw token is never stored
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  userAgent String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model OtpRequest {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  ip         String?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@map("otp_requests")
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  line1     String
+  line2     String?
+  landmark  String?
+  pincode   String
+  city      String
+  state     String
+  stateCode String // GST state code, e.g. "08" Rajasthan, "24" Gujarat
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscriptions Subscription[]
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model Pincode {
+  pincode   String  @id
+  city      String
+  district  String?
+  state     String
+  stateCode String
+
+  @@map("pincodes")
+}
+
+enum RequestStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+  REJECTED
+}
+
+model AccountDeletionRequest {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason      String?
+  status      RequestStatus @default(PENDING)
+  requestedAt DateTime      @default(now())
+  processedAt DateTime?
+
+  @@map("account_deletion_requests")
+}
+
+model RateLimitHit {
+  key         String
+  windowStart DateTime
+  count       Int      @default(1)
+
+  @@id([key, windowStart])
+  @@map("rate_limit_hits")
+}
+
+// ───────────────────────────── Catalogue ─────────────────────────────
+
+model Category {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nameEn    String
+  nameHi    String
+  tint      String? // design token name, e.g. "salt-pink"
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products Product[]
+
+  @@map("categories")
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  COMING_SOON
+}
+
+model Product {
+  id               String        @id @default(cuid())
+  slug             String        @unique
+  categoryId       String
+  category         Category      @relation(fields: [categoryId], references: [id])
+  nameEn           String
+  nameHi           String
+  shortEn          String? // one-line card subtitle
+  shortHi          String?
+  descriptionEn    String
+  descriptionHi    String
+  howToUseEn       String?
+  howToUseHi       String?
+  ingredientsEn    String?
+  ingredientsHi    String?
+  storageEn        String?
+  storageHi        String?
+  bestBeforeText   String? // e.g. "12 months from packaging"
+  netQuantityText  String? // legal metrology, e.g. "1 kg / 500 g (see pack)"
+  manufacturerText String? // name and address of manufacturer / packer / marketer
+  customerCareText String? // falls back to Setting `contact` when empty
+  hsnCode          String
+  gstRate          Int // percent: 0, 5, 12, 18
+  countryOfOrigin  String        @default("India")
+  faqs             Json          @default("[]") // [{qEn,qHi,aEn,aHi}]
+  status           ProductStatus @default(DRAFT)
+  sortOrder        Int           @default(0)
+  deletedAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  variants       Variant[]
+  images         ProductImage[]
+  reviews        Review[]
+  recipes        RecipeProduct[]
+  boughtTogether FrequentlyBoughtTogether[] @relation("FbtSource")
+  boughtWith     FrequentlyBoughtTogether[] @relation("FbtTarget")
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+model Variant {
+  id          String    @id @default(cuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id])
+  sku         String    @unique
+  label       String // "500 g", "1 kg"
+  weightGrams Int
+  mrpPaise    Int
+  pricePaise  Int
+  stock       Int       @default(0)
+  isActive    Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  comboItems    ComboItem[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+  subscriptions Subscription[]
+
+  @@index([productId])
+  @@map("variants")
+}
+
+enum ImageKind {
+  FRONT
+  BACK_LABEL
+  TEXTURE
+  IN_USE
+  IN_HAND
+}
+
+model ProductImage {
+  id        String    @id @default(cuid())
+  productId String
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String // storage key or public path
+  altEn     String
+  altHi     String?
+  kind      ImageKind
+  width     Int?
+  height    Int?
+  sortOrder Int       @default(0)
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+model FrequentlyBoughtTogether {
+  productId        String
+  product          Product @relation("FbtSource", fields: [productId], references: [id], onDelete: Cascade)
+  relatedProductId String
+  relatedProduct   Product @relation("FbtTarget", fields: [relatedProductId], references: [id], onDelete: Cascade)
+  sortOrder        Int     @default(0)
+
+  @@id([productId, relatedProductId])
+  @@map("frequently_bought_together")
+}
+
+model Combo {
+  id             String    @id @default(cuid())
+  slug           String    @unique
+  nameEn         String
+  nameHi         String
+  descriptionEn  String
+  descriptionHi  String
+  extraItemsEn   String? // e.g. "+ recipe card"
+  extraItemsHi   String?
+  pricePaise     Int
+  compareAtPaise Int // sum of component website prices ("bought separately")
+  badge          String? // message key, e.g. "bestValue"
+  isGiftBox      Boolean   @default(false)
+  freeDelivery   Boolean   @default(false)
+  imageUrl       String?
+  isActive       Boolean   @default(true)
+  sortOrder      Int       @default(0)
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  items      ComboItem[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@map("combos")
+}
+
+model ComboItem {
+  id        String  @id @default(cuid())
+  comboId   String
+  combo     Combo   @relation(fields: [comboId], references: [id], onDelete: Cascade)
+  variantId String
+  variant   Variant @relation(fields: [variantId], references: [id])
+  qty       Int
+
+  @@unique([comboId, variantId])
+  @@map("combo_items")
+}
+
+// ───────────────────────────── Cart ─────────────────────────────
+
+model Cart {
+  id                     String    @id @default(cuid())
+  userId                 String?
+  user                   User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestToken             String?   @unique // random token in signed cookie
+  couponCode             String?
+  pincode                String?
+  abandonedNotified1hAt  DateTime?
+  abandonedNotified24hAt DateTime?
+  convertedAt            DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  items CartItem[]
+
+  @@index([userId])
+  @@index([updatedAt])
+  @@map("carts")
+}
+
+model CartItem {
+  id             String   @id @default(cuid())
+  cartId         String
+  cart           Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variantId      String? // exactly one of variantId / comboId (checked in service + DB constraint)
+  variant        Variant? @relation(fields: [variantId], references: [id])
+  comboId        String?
+  combo          Combo?   @relation(fields: [comboId], references: [id])
+  qty            Int
+  isSubscription Boolean  @default(false)
+  intervalDays   Int?
+  createdAt      DateTime @default(now())
+
+  @@index([cartId])
+  @@map("cart_items")
+}
+
+// ───────────────────────────── Orders ─────────────────────────────
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PLACED
+  CONFIRMED
+  PACKED
+  SHIPPED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  RTO
+  REFUNDED
+}
+
+enum OrderChannel {
+  WEB
+  WHATSAPP
+  SUBSCRIPTION
+  ADMIN
+}
+
+enum PaymentMethod {
+  UPI
+  CARD
+  NETBANKING
+  WALLET
+  COD
+}
+
+enum DeliveryType {
+  LOCAL
+  COURIER
+}
+
+model Order {
+  id                     String        @id @default(cuid())
+  number                 String        @unique // VN-2026-000123
+  userId                 String?
+  user                   User?         @relation(fields: [userId], references: [id])
+  phone                  String
+  email                  String?
+  status                 OrderStatus   @default(PENDING_PAYMENT)
+  channel                OrderChannel  @default(WEB)
+  paymentMethod          PaymentMethod
+  deliveryType           DeliveryType
+  subtotalPaise          Int // sum of line totals before coupon
+  discountPaise          Int           @default(0)
+  deliveryFeePaise       Int           @default(0)
+  codFeePaise            Int           @default(0)
+  feeGstRate             Int           @default(0) // GST % applied to delivery/COD fees at order time
+  feeSacCode             String? // SAC for the fee lines on the invoice
+  taxTotalPaise          Int // included in the totals above, shown as breakup
+  cgstPaise              Int           @default(0)
+  sgstPaise              Int           @default(0)
+  igstPaise              Int           @default(0)
+  grandTotalPaise        Int
+  placeOfSupplyStateCode String
+  isInterState           Boolean
+  couponId               String?
+  coupon                 Coupon?       @relation(fields: [couponId], references: [id])
+  subscriptionId         String?
+  subscription           Subscription? @relation(fields: [subscriptionId], references: [id])
+  giftMessage            String?
+  addressSnapshot        Json
+  whatsappOptIn          Boolean       @default(false)
+  locale                 String        @default("en") // language for customer messages
+  adConsent              Boolean       @default(false) // marketing-cookie consent at order time (Meta CAPI)
+  codConfirmedAt         DateTime?
+  idempotencyKey         String        @unique
+  cartId                 String? // source cart; marked converted when the order is placed/paid
+  stockReleasedAt        DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  items       OrderItem[]
+  events      OrderStatusEvent[]
+  payments    Payment[]
+  shipments   Shipment[]
+  invoice     Invoice?
+  messages    MessageLog[]
+  redemptions CouponRedemption[]
+  reviews     Review[]
+  referrals   Referral[]
+
+  @@index([userId])
+  @@index([phone])
+  @@index([status, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String   @id @default(cuid())
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId      String?
+  variant        Variant? @relation(fields: [variantId], references: [id])
+  comboId        String? // set on component lines of a combo
+  combo          Combo?   @relation(fields: [comboId], references: [id])
+  comboGroup     String? // groups component lines of one combo purchase
+  nameEn         String
+  nameHi         String
+  sku            String
+  hsnCode        String
+  gstRate        Int
+  unitPricePaise Int // GST-inclusive, after combo apportioning
+  qty            Int
+  lineTotalPaise Int // unit * qty
+  discountPaise  Int      @default(0) // apportioned coupon discount
+  taxablePaise   Int
+  taxPaise       Int
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model OrderStatusEvent {
+  id      String       @id @default(cuid())
+  orderId String
+  order   Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  from    OrderStatus?
+  to      OrderStatus
+  actorId String?
+  note    String?
+  at      DateTime     @default(now())
+
+  @@index([orderId])
+  @@map("order_status_events")
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+model Payment {
+  id                String         @id @default(cuid())
+  orderId           String
+  order             Order          @relation(fields: [orderId], references: [id])
+  provider          String // "razorpay" | "mock" | "cod"
+  method            PaymentMethod?
+  providerOrderId   String?        @unique
+  providerPaymentId String?        @unique
+  signature         String?
+  amountPaise       Int
+  refundedPaise     Int            @default(0)
+  status            PaymentStatus  @default(CREATED)
+  rawEvents         Json           @default("[]")
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  provider    String
+  eventId     String
+  type        String
+  payload     Json
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  error       String?
+
+  @@unique([provider, eventId])
+  @@map("webhook_events")
+}
+
+model Shipment {
+  id              String   @id @default(cuid())
+  orderId         String
+  order           Order    @relation(fields: [orderId], references: [id])
+  provider        String // "shiprocket" | "local" | "mock"
+  providerOrderId String?
+  shipmentId      String?
+  awb             String?
+  courier         String?
+  status          String?
+  trackingUrl     String?
+  events          Json     @default("[]")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([awb])
+  @@map("shipments")
+}
+
+model Invoice {
+  id       String   @id @default(cuid())
+  orderId  String   @unique
+  order    Order    @relation(fields: [orderId], references: [id])
+  number   String   @unique // VN/2026-27/00001
+  fy       String // "2026-27"
+  seq      Int
+  pdfKey   String? // storage key
+  issuedAt DateTime @default(now())
+
+  @@unique([fy, seq])
+  @@map("invoices")
+}
+
+// Per-series counters (order numbers, invoice numbers per FY). Incremented with UPDATE ... RETURNING.
+model Counter {
+  key   String @id
+  value Int    @default(0)
+
+  @@map("counters")
+}
+
+enum CouponType {
+  FLAT
+  PERCENT
+}
+
+model Coupon {
+  id               String     @id @default(cuid())
+  code             String     @unique // stored upper-case
+  type             CouponType
+  value            Int // paise for FLAT, percent for PERCENT
+  maxDiscountPaise Int?
+  minOrderPaise    Int        @default(0)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  usageLimit       Int?
+  perUserLimit     Int?
+  usedCount        Int        @default(0)
+  isActive         Boolean    @default(true)
+  deletedAt        DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  orders      Order[]
+  redemptions CouponRedemption[]
+
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id        String   @id @default(cuid())
+  couponId  String
+  coupon    Coupon   @relation(fields: [couponId], references: [id])
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  userId    String?
+  phone     String
+  createdAt DateTime @default(now())
+
+  @@unique([couponId, orderId])
+  @@index([couponId, phone])
+  @@map("coupon_redemptions")
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+model Subscription {
+  id           String             @id @default(cuid())
+  userId       String
+  user         User               @relation(fields: [userId], references: [id])
+  variantId    String
+  variant      Variant            @relation(fields: [variantId], references: [id])
+  qty          Int                @default(1)
+  intervalDays Int // 30 | 45 | 60
+  nextRunAt    DateTime
+  status       SubscriptionStatus @default(ACTIVE)
+  addressId    String
+  address      Address            @relation(fields: [addressId], references: [id])
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  orders Order[]
+
+  @@index([status, nextRunAt])
+  @@map("subscriptions")
+}
+
+// ───────────────────────────── Content & growth ─────────────────────────────
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Review {
+  id         String       @id @default(cuid())
+  productId  String
+  product    Product      @relation(fields: [productId], references: [id])
+  userId     String?
+  user       User?        @relation(fields: [userId], references: [id])
+  orderId    String?
+  order      Order?       @relation(fields: [orderId], references: [id])
+  authorName String
+  city       String?
+  rating     Int // 1..5
+  text       String
+  photoUrl   String?
+  status     ReviewStatus @default(PENDING)
+  createdAt  DateTime     @default(now())
+
+  @@index([productId, status])
+  @@map("reviews")
+}
+
+model Recipe {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  titleEn     String
+  titleHi     String
+  summaryEn   String
+  summaryHi   String
+  ingredients Json // [{en, hi}]
+  steps       Json // [{en, hi}]
+  prepMinutes Int
+  cookMinutes Int       @default(0)
+  servings    Int       @default(4)
+  imageUrl    String?
+  isPublished Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products RecipeProduct[]
+
+  @@map("recipes")
+}
+
+model RecipeProduct {
+  recipeId  String
+  recipe    Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@id([recipeId, productId])
+  @@map("recipe_products")
+}
+
+model Banner {
+  id         String    @id @default(cuid())
+  placement  String // "home_hero", "home_band", ...
+  titleEn    String
+  titleHi    String
+  subtitleEn String?
+  subtitleHi String?
+  ctaLabelEn String?
+  ctaLabelHi String?
+  ctaHref    String?
+  imageUrl   String?
+  startsAt   DateTime?
+  endsAt     DateTime?
+  sortOrder  Int       @default(0)
+  isActive   Boolean   @default(true)
+  deletedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([placement])
+  @@map("banners")
+}
+
+model HomeSection {
+  id        String   @id @default(cuid())
+  key       String   @unique // "trust", "categories", "products", "swap", "combos", "story", "reviews", "recipes", "whatsapp"
+  type      String
+  titleEn   String?
+  titleHi   String?
+  config    Json     @default("{}")
+  sortOrder Int      @default(0)
+  isVisible Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+
+  @@map("home_sections")
+}
+
+model Page {
+  id        String   @id @default(cuid())
+  slug      String   @unique // shipping, returns, privacy, terms, grievance, ...
+  titleEn   String
+  titleHi   String
+  bodyEn    String // Markdown
+  bodyHi    String
+  updatedAt DateTime @updatedAt
+
+  @@map("pages")
+}
+
+model BulkEnquiry {
+  id        String        @id @default(cuid())
+  name      String
+  phone     String
+  email     String?
+  business  String?
+  city      String
+  products  String
+  quantity  String
+  message   String?
+  status    RequestStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+
+  @@map("bulk_enquiries")
+}
+
+model WhatsAppOptIn {
+  id          String    @id @default(cuid())
+  phone       String
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id])
+  source      String // "checkout", "account", "whatsapp_reply"
+  consentedAt DateTime  @default(now())
+  revokedAt   DateTime?
+
+  @@index([phone])
+  @@map("whatsapp_opt_ins")
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+  VOID
+}
+
+model Referral {
+  id             String         @id @default(cuid())
+  referrerUserId String
+  referrer       User           @relation("Referrer", fields: [referrerUserId], references: [id])
+  code           String
+  refereePhone   String?
+  orderId        String?
+  order          Order?         @relation(fields: [orderId], references: [id])
+  status         ReferralStatus @default(PENDING)
+  createdAt      DateTime       @default(now())
+
+  @@index([code])
+  @@map("referrals")
+}
+
+// ───────────────────────────── Ops ─────────────────────────────
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  payload     Json
+  runAt       DateTime  @default(now())
+  status      JobStatus @default(PENDING)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  lastError   String?
+  lockedAt    DateTime?
+  dedupeKey   String?   @unique
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, runAt])
+  @@map("jobs")
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@map("settings")
+}
+
+enum ActorType {
+  USER
+  SYSTEM
+  WEBHOOK
+}
+
+model AuditLog {
+  id        String    @id @default(cuid())
+  actorId   String?
+  actor     User?     @relation(fields: [actorId], references: [id])
+  actorType ActorType
+  action    String // "product.publish", "order.transition", "setting.update"
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  at        DateTime  @default(now())
+
+  @@index([entity, entityId])
+  @@index([at])
+  @@map("audit_logs")
+}
+
+enum MessageChannel {
+  WHATSAPP
+  EMAIL
+}
+
+/** Every outbound customer/owner message (sent, skipped for no opt-in, or failed). */
+model MessageLog {
+  id                String         @id @default(cuid())
+  channel           MessageChannel
+  to                String
+  template          String
+  orderId           String?
+  order             Order?         @relation(fields: [orderId], references: [id])
+  status            String // SENT | SKIPPED_NO_OPTIN | FAILED
+  providerMessageId String?
+  error             String?
+  createdAt         DateTime       @default(now())
+
+  @@index([orderId])
+  @@index([to, createdAt])
+  @@map("message_logs")
+}
