@@ -10,7 +10,8 @@ Compliance checklist (must-fix before launch): `docs/COMPLIANCE.md`.
 - Unclear or conflicting requirements go into docs/PLAN.md "Questions", not silent guesses.
 - Test/sandbox keys only. **Ask before calling any paid or live API.** Never deploy or push without explicit OK.
 - Own git repo (main → github.com/dipak4work-code/varidhiNaturals); commit/push only when asked, no Claude author/co-author lines.
-- Deployed: https://varidhi-naturals.vercel.app (Vercel, Neon Singapore, `ORDERING_MODE=whatsapp`); pushes to main auto-deploy.
+- Deployed: https://varidhi-naturals.vercel.app (Vercel, Neon Singapore, `ORDERING_MODE=whatsapp`). No Git integration:
+  deploy with `vercel deploy --prod` (after `pnpm db:deploy` / seed against Neon when the schema or catalogue changes).
   Ignore patterns must be root-anchored (`/storage`): an unanchored `storage/` once hid `src/server/providers/storage`.
 
 ## Stack
