@@ -4,6 +4,7 @@ import { Icon } from '@/components/ui/Icon';
 import { CartCountBadge } from './CartContext';
 import { LanguageSwitch } from './LanguageSwitch';
 import { Logo } from './Logo';
+import { isWhatsAppOrdering } from '@/server/ordering-mode';
 
 const NAV = [
   { href: '/shop', key: 'shop' },
@@ -57,9 +58,11 @@ export async function Header() {
             <Icon name="search" />
           </Link>
           <LanguageSwitch />
-          <Link href="/account" className="hidden min-h-11 min-w-11 items-center justify-center rounded-pill text-leaf-900 hover:bg-leaf-900/5 md:inline-flex" aria-label={t('account')}>
-            <Icon name="user" />
-          </Link>
+          {!isWhatsAppOrdering() ? (
+            <Link href="/account" className="hidden min-h-11 min-w-11 items-center justify-center rounded-pill text-leaf-900 hover:bg-leaf-900/5 md:inline-flex" aria-label={t('account')}>
+              <Icon name="user" />
+            </Link>
+          ) : null}
           <Link href="/cart" className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill text-leaf-900 hover:bg-leaf-900/5">
             <Icon name="cart" />
             <span className="sr-only">{t('cart')}</span>

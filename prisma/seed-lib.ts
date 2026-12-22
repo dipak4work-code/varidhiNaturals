@@ -35,7 +35,7 @@ async function seedCatalogue(db: PrismaClient) {
   }
 
   const productIds = new Map<string, string>();
-  for (const { variants, category, faqs, ...p } of products) {
+  for (const { variants, category, faqs, packImages, ...p } of products) {
     const data = { ...p, faqs, categoryId: categoryIds.get(category)!, manufacturerText: PACKER, countryOfOrigin: 'India' };
     const row = await db.product.upsert({ where: { slug: p.slug }, create: data, update: data });
     productIds.set(p.slug, row.id);
@@ -48,6 +48,11 @@ async function seedCatalogue(db: PrismaClient) {
         update: vData, // never reset stock on re-seed
       });
     }
+    // Packs dropped from the catalogue are soft-deleted (kept for old orders and carts).
+    await db.variant.updateMany({
+      where: { productId: row.id, deletedAt: null, sku: { notIn: variants.map((v) => v.sku) } },
+      data: { deletedAt: new Date() },
+    });
 
     // Placeholder pack shots until real photos are processed (scripts/process-assets.ts).
     if ((await db.productImage.count({ where: { productId: row.id } })) === 0) {
@@ -63,6 +68,24 @@ async function seedCatalogue(db: PrismaClient) {
       const svg = `/images/products/${p.slug}-${kind}.svg`;
       const url = photoOr(svg);
       if (url !== svg) await db.productImage.updateMany({ where: { productId: row.id, url: svg }, data: { url } });
+    }
+
+    // One photo per pack size: once processed, they become the FRONT gallery (in catalogue order) and replace the
+    // seed's single front image. Only seed-made front images (url starting with "<slug>-front") are removed.
+    const packs = (packImages ?? [])
+      .map((pk) => ({ ...pk, url: photoOr(`/images/products/${pk.file}-front.svg`) }))
+      .filter((pk) => pk.url.endsWith('.webp'));
+    if (packs.length) {
+      await db.productImage.deleteMany({
+        where: { productId: row.id, kind: 'FRONT', url: { startsWith: `/images/products/${p.slug}-front` } },
+      });
+      for (const [i, pk] of packs.entries()) {
+        const img = { label: pk.label, sortOrder: i, altEn: `${p.nameEn} ${pk.label} pack`, altHi: `${p.nameHi} ${pk.label} पैक` };
+        const existing = await db.productImage.findFirst({ where: { productId: row.id, url: pk.url } });
+        if (existing) await db.productImage.update({ where: { id: existing.id }, data: img });
+        else await db.productImage.create({ data: { ...img, productId: row.id, kind: 'FRONT', url: pk.url } });
+      }
+      await db.productImage.updateMany({ where: { productId: row.id, kind: 'BACK_LABEL' }, data: { sortOrder: packs.length } });
     }
   }
 
@@ -93,6 +116,9 @@ async function seedCatalogue(db: PrismaClient) {
         update: { qty },
       });
     }
+    // Items no longer in the catalogue's combo definition are removed (e.g. Chai Swap Kit: Gud 500 g → 1 kg).
+    const skus = items.map(([sku]) => sku as string);
+    await db.comboItem.deleteMany({ where: { comboId: combo.id, variant: { sku: { notIn: skus } } } });
     if (sum !== data.compareAtPaise) console.warn(`! ${c.slug}: compareAt ${data.compareAtPaise} ≠ component sum ${sum}`);
   }
 }

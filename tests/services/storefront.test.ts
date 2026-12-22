@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { products } from '../../prisma/seed-data/catalog';
 import { db } from '@/server/db';
 import { getProductBySlug, listCombos, listPackSizes, listProducts } from '@/server/services/catalog.service';
 import { checkPincode } from '@/server/services/delivery.service';
@@ -23,22 +24,23 @@ describe('catalogue', () => {
 
   it('filters by category and pack size, sorts by price', async () => {
     expect((await listProducts({ category: 'salt' })).map((p) => p.slug)).toEqual(['himalayan-pink-salt']);
-    const half = await listProducts({ size: 500 });
-    expect(half.map((p) => p.slug)).toEqual(['desi-gud']);
-    expect(half[0]!.variants[0]!.sku).toBe('DG-500G');
+    expect(await listProducts({ size: 500 })).toEqual([]); // Desi Gud 500 g was dropped (soft-deleted)
+    const kilo = await listProducts({ size: 1000 });
+    expect(kilo.map((p) => p.slug)).toEqual(expect.arrayContaining(['desi-gud', 'jaggery-powder']));
+    expect(kilo.find((p) => p.slug === 'desi-gud')!.variants.map((v) => v.sku)).toEqual(['DG-1KG']);
     const asc = (await listProducts({ sort: 'price_asc' })).filter((p) => p.variants.length).map((p) => p.variants[0]!.pricePaise);
     expect(asc).toEqual([...asc].sort((a, b) => a - b));
-    expect(await listPackSizes()).toEqual([500, 1000]);
+    expect(await listPackSizes()).toEqual([1000]);
   });
 
   it('search matches English, Hindi and category names; ignores LIKE wildcards', async () => {
     expect((await listProducts({ q: 'jaggery' })).map((p) => p.slug)).toEqual(expect.arrayContaining(['jaggery-powder', 'desi-gud']));
     expect((await listProducts({ q: 'सेंधा' })).map((p) => p.slug)).toEqual(['himalayan-pink-salt']);
-    expect(await listProducts({ q: '%' })).toHaveLength(6);
+    expect(await listProducts({ q: '%' })).toHaveLength(products.length);
   });
 
   it('bad sort values fall back to featured', async () => {
-    await expect(listProducts({ sort: 'drop table' })).resolves.toHaveLength(6);
+    await expect(listProducts({ sort: 'drop table' })).resolves.toHaveLength(products.length);
   });
 
   it('product detail has legal fields, images and FBT', async () => {

@@ -14,6 +14,7 @@ import { WhatsAppFab } from '@/components/storefront/WhatsAppFab';
 import { routing, type Locale } from '@/i18n/routing';
 import { CONSENT_PREPAINT_SCRIPT } from '@/lib/consent';
 import { alternatesFor, siteUrl } from '@/lib/seo/urls';
+import { isWhatsAppOrdering } from '@/server/ordering-mode';
 import '../globals.css';
 
 const poppins = Poppins({ subsets: ['latin'], weight: ['600', '700'], variable: '--font-poppins', display: 'swap' });
@@ -70,7 +71,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
           </main>
           <Footer />
           <WhatsAppFab />
-          <BottomNav />
+          <BottomNav showAccount={!isWhatsAppOrdering()} />
           <ConsentManager />
           </CartProvider>
         </NextIntlClientProvider>

@@ -91,7 +91,8 @@
     "results": "{count, plural, =0 {No results} one {# result} other {# results}}",
     "inCombo": "In this combo",
     "added": "Added to cart",
-    "viewCart": "View cart"
+    "viewCart": "View cart",
+    "introductoryPrice": "Special introductory price"
   },
   "home": {
     "heroTitle": "Swap white sugar. Keep the taste.",
@@ -262,7 +263,8 @@
     "front": "Front",
     "texture": "Texture",
     "inUse": "In use",
-    "inHand": "In hand"
+    "inHand": "In hand",
+    "introductoryPrice": "Special introductory price"
   },
   "pincodeErrors": {
     "pincode": {
@@ -273,7 +275,7 @@
   },
   "combos": {
     "title": "Combos and gift boxes",
-    "intro": "Save more with our ready-made packs. Gift boxes come with a gift message option at checkout.",
+    "intro": "Ready-made packs for your kitchen and for gifting. Add a gift message when you order.",
     "metaDescription": "Jaggery and sugar swap combos and festival gift boxes from Varidhi Naturals.",
     "contents": "What's inside",
     "giftNote": "Add a gift message at checkout."

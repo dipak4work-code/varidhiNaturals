@@ -13,15 +13,16 @@ const ITEMS: Array<{ href: string; key: 'home' | 'shop' | 'combos' | 'recipes' |
   { href: '/account', key: 'account', icon: 'user' },
 ];
 
-export function BottomNav() {
+/** `showAccount` is false in WhatsApp ordering mode (no customer login yet). */
+export function BottomNav({ showAccount = true }: { showAccount?: boolean }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const active = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
   return (
     <nav aria-label="Bottom" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] md:hidden">
-      <ul className="grid grid-cols-5">
-        {ITEMS.map((it) => (
+      <ul className={showAccount ? 'grid grid-cols-5' : 'grid grid-cols-4'}>
+        {ITEMS.filter((it) => showAccount || it.key !== 'account').map((it) => (
           <li key={it.key}>
             <Link
               href={it.href}

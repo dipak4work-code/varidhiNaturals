@@ -26,6 +26,17 @@ describe('production env check', () => {
     expect(warnings).toHaveLength(2);
   });
 
+  it('WhatsApp ordering mode: OTP, payment and storage become warnings; secrets and URL still required', () => {
+    const wa = {
+      SESSION_SECRET: 'a'.repeat(64), CRON_SECRET: 'b'.repeat(40), NEXT_PUBLIC_SITE_URL: 'https://varidhi.vercel.app',
+      ORDERING_MODE: 'whatsapp', OTP_PROVIDER: 'console', PAYMENT_PROVIDER: 'mock', STORAGE_DRIVER: 'local', VERCEL: '1',
+    } as unknown as NodeJS.ProcessEnv;
+    const r = checkProductionEnv(wa);
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.join(' ')).toMatch(/ORDERING_MODE=whatsapp.*OTP_PROVIDER.*PAYMENT_PROVIDER.*STORAGE_DRIVER/);
+    expect(checkProductionEnv({ ...wa, ALLOW_MOCK_PAYMENTS: '1', CRON_SECRET: 'change-me' } as NodeJS.ProcessEnv).errors).toHaveLength(2);
+  });
+
   it('is only enforced on live deployments', () => {
     expect(isLiveDeployment({ VERCEL_ENV: 'preview' } as unknown as NodeJS.ProcessEnv)).toBe(false);
     expect(isLiveDeployment({} as unknown as NodeJS.ProcessEnv)).toBe(false);

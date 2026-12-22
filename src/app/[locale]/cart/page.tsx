@@ -13,6 +13,7 @@ import { getCartView } from '@/server/services/cart.service';
 import { listUpsellProducts } from '@/server/services/catalog.service';
 import { getSettings } from '@/server/settings';
 import { getCartOwner } from '@/server/web-cookies';
+import { onlineCheckoutOn } from '@/server/ordering-mode';
 import { whatsappHref } from '@/components/storefront/WhatsAppFab';
 import { Icon } from '@/components/ui/Icon';
 import { whatsappOrderText } from '@/lib/whatsapp-order';
@@ -46,10 +47,11 @@ export default async function CartPage({ params }: PageProps<'/[locale]/cart'>) 
 
   const upsell = await listUpsellProducts(view.lines.map((l) => l.productId).filter((x): x is string => !!x), 4);
   const totals = view.totals;
+  const online = onlineCheckoutOn(features);
 
   // Online checkout off (owner, 2026-12-09): the cart is sent to WhatsApp and payment is taken offline.
   const waOrderHref =
-    !features.onlineCheckout && totals
+    !online && totals
       ? whatsappHref(
           contact.whatsappNumber,
           whatsappOrderText({
@@ -134,13 +136,13 @@ export default async function CartPage({ params }: PageProps<'/[locale]/cart'>) 
                   grandTotalPaise: view.pincode ? totals.grandTotalPaise : totals.discountedSubtotalPaise,
                   couponCode: view.coupon?.applied ? view.coupon.code : null,
                 }}
-                deliveryPendingLabel={features.onlineCheckout ? undefined : t('deliveryOnWhatsApp')}
+                deliveryPendingLabel={online ? undefined : t('deliveryOnWhatsApp')}
               />
             ) : null}
             {view.hasIssues ? <p role="alert" className="text-sm font-semibold text-[#B00020]">{t('fixIssues')}</p> : null}
             {view.hasIssues || !totals ? (
-              <span aria-disabled="true" className={buttonClass(features.onlineCheckout ? 'primary' : 'whatsapp', 'lg', 'w-full opacity-60')}>
-                {features.onlineCheckout ? t('checkout') : t('whatsappOrder')}
+              <span aria-disabled="true" className={buttonClass(online ? 'primary' : 'whatsapp', 'lg', 'w-full opacity-60')}>
+                {online ? t('checkout') : t('whatsappOrder')}
               </span>
             ) : waOrderHref ? (
               <>

@@ -11,6 +11,7 @@ import { getCurrentUser } from '@/server/auth';
 import { getCheckoutPrefill, quoteCheckout } from '@/server/services/checkout.service';
 import { getSettings } from '@/server/settings';
 import { getCartOwner } from '@/server/web-cookies';
+import { onlineCheckoutOn } from '@/server/ordering-mode';
 import { CheckoutForm, type CheckoutPrefill } from './CheckoutForm';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,7 @@ export default async function CheckoutPage({ params }: PageProps<'/[locale]/chec
   const { owner } = await getCartOwner();
   const { features, checkout, cod } = await getSettings('features', 'checkout', 'cod');
   // Online checkout is off while orders are taken on WhatsApp (the cart shows the WhatsApp button instead).
-  if (!features.onlineCheckout) redirect(localePath(locale as Locale, '/cart'));
+  if (!onlineCheckoutOn(features)) redirect(localePath(locale as Locale, '/cart'));
 
   if (!user && !features.guestCheckout) {
     return (

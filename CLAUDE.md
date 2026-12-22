@@ -9,7 +9,9 @@ Compliance checklist (must-fix before launch): `docs/COMPLIANCE.md`.
 - After each milestone run `pnpm check` (lint + typecheck + tests) and give a short summary + how to test locally.
 - Unclear or conflicting requirements go into docs/PLAN.md "Questions", not silent guesses.
 - Test/sandbox keys only. **Ask before calling any paid or live API.** Never deploy or push without explicit OK.
-- No git repo yet (folder sits inside a D:\Softwares parent repo); don't `git init`/commit unless asked.
+- Own git repo (main → github.com/dipak4work-code/varidhiNaturals); commit/push only when asked, no Claude author/co-author lines.
+- Deployed: https://varidhi-naturals.vercel.app (Vercel, Neon Singapore, `ORDERING_MODE=whatsapp`); pushes to main auto-deploy.
+  Ignore patterns must be root-anchored (`/storage`): an unanchored `storage/` once hid `src/server/providers/storage`.
 
 ## Stack
 Next.js 16 (App Router, Turbopack, `src/proxy.ts` not middleware) · React 19 · TypeScript 6 strict · Prisma 7

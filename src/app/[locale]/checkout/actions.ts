@@ -7,6 +7,7 @@ import { clientIp } from '@/server/auth';
 import { rateLimit } from '@/server/rate-limit';
 import { setCartPincode } from '@/server/services/cart.service';
 import { placeOrder, quoteCheckout, type CheckoutQuote, type PlaceOrderResult } from '@/server/services/checkout.service';
+import { onlineCheckoutOn } from '@/server/ordering-mode';
 import { getSetting } from '@/server/settings';
 import { getCartOwner, rememberGuestOrder } from '@/server/web-cookies';
 
@@ -25,7 +26,7 @@ export async function quoteAction(input: { pincode?: string; stateCode?: string;
 
 export async function placeOrderAction(input: unknown): Promise<ActionResult<PlaceOrderResult>> {
   try {
-    if (!(await getSetting('features')).onlineCheckout) return { ok: false, error: 'checkout.closed' };
+    if (!onlineCheckoutOn(await getSetting('features'))) return { ok: false, error: 'checkout.closed' };
     const { actor, owner } = await getCartOwner();
     const adConsent = parseConsent((await cookies()).get(CONSENT_COOKIE)?.value)?.marketing ?? false;
     const res = await placeOrder(actor, owner, input, { ip: clientIp(await headers()), adConsent });

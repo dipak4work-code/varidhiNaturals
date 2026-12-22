@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400" width="320" height="400">
+  <title>Wood Pressed Groundnut Oil back label (placeholder)</title>
+  <rect x="40" y="30" width="240" height="355" rx="26" fill="#F7EFE8" stroke="#E8DCCF" stroke-width="3"/>
+  <rect x="100" y="16" width="120" height="26" rx="8" fill="#895B38"/>
+  <rect x="62" y="80" width="196" height="290" rx="10" fill="#FFFDF9"/>
+         <rect x="80" y="110" width="160" height="9" rx="4" fill="#E8DCCF"/><rect x="80" y="136" width="160" height="9" rx="4" fill="#E8DCCF"/><rect x="80" y="162" width="110" height="9" rx="4" fill="#E8DCCF"/><rect x="80" y="188" width="160" height="9" rx="4" fill="#E8DCCF"/><rect x="80" y="214" width="160" height="9" rx="4" fill="#E8DCCF"/><rect x="80" y="240" width="110" height="9" rx="4" fill="#E8DCCF"/><rect x="80" y="266" width="160" height="9" rx="4" fill="#E8DCCF"/><rect x="80" y="292" width="160" height="9" rx="4" fill="#E8DCCF"/>
+         <text x="160" y="345" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#6B5A45">Back label (placeholder)</text>
+  <text x="160" y="395" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#6B5A45">Coming soon</text>
+</svg>

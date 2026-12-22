@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { redirect } from 'next/navigation';
+import type { Locale } from '@/i18n/routing';
+import { localePath } from '@/lib/seo/urls';
+import { isWhatsAppOrdering } from '@/server/ordering-mode';
 import { LoginForm } from './LoginForm';
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -11,6 +15,8 @@ const safeNext = (v: string | string[] | undefined) =>
 export default async function LoginPage({ params, searchParams }: PageProps<'/[locale]/login'>) {
   const { locale } = await params;
   setRequestLocale(locale);
+  // WhatsApp ordering mode has no OTP SMS provider, so nobody could receive a login code.
+  if (isWhatsAppOrdering()) redirect(localePath(locale as Locale, '/'));
   const t = await getTranslations('auth');
   const next = safeNext((await searchParams).next);
   return (

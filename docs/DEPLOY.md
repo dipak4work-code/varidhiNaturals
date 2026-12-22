@@ -1,7 +1,16 @@
 # Deploying Varidhi Naturals
 
 **Primary path: Vercel + managed Postgres (Neon) + Cloudflare R2.** A Docker Compose fallback for a VPS is at the end.
-Nothing has been deployed yet. Every step that creates an account, costs money or goes live needs the owner's OK.
+Every step that creates an account, costs money or goes live needs the owner's OK.
+
+**Current deployment (2026-12-09):** https://varidhi-naturals.vercel.app — Vercel project `dipak4/varidhi-naturals`
+(linked to GitHub `dipak4work-code/varidhiNaturals`, so pushes to `main` deploy to production), Neon free plan
+`varidhi-db` in **Singapore** (Neon on Vercel has no Mumbai region; functions pinned to `sin1` in `vercel.json`).
+Runs in **WhatsApp ordering mode** (`ORDERING_MODE=whatsapp`): no online checkout or customer login, so the env check
+accepts console OTP, mock payment and local storage. Env: `NEXT_PUBLIC_SITE_URL`, `SESSION_SECRET`, `CRON_SECRET`,
+`ORDERING_MODE`, provider vars set to console/mock/local; `DATABASE_URL` etc. come from the Neon integration.
+No cron yet (nothing time-critical without online orders). To take online orders later: set the real provider env
+vars from §2, remove `ORDERING_MODE`, set Setting `features.onlineCheckout = true`, and add the cron (§4).
 
 ## 1. Before the first deploy (owner)
 

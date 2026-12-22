@@ -13,15 +13,17 @@ next-env.d.ts
 !.env.example
 
 # local tools (portable Postgres) and dev uploads
-tools/
-storage/
-src/generated/
+/tools/
+/storage/
+/src/generated/
 
 # raw brand assets stay local; processed output in public/images is committed
-assets-input/
+/assets-input/
 
 # private object storage (local driver)
 /storage
 /test-results
 /playwright-report
 /backups
+
+.vercel

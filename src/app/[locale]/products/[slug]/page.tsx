@@ -17,6 +17,7 @@ import { faqLd, productLd } from '@/lib/seo/jsonld';
 import { alternatesFor, localePath } from '@/lib/seo/urls';
 import { getProductBySlug, getProductRating, listCatalogSlugs } from '@/server/services/catalog.service';
 import { getSettings } from '@/server/services/settings.service';
+import { onlineCheckoutOn } from '@/server/ordering-mode';
 
 type Faq = { qEn: string; qHi: string; aEn: string; aHi: string };
 
@@ -60,7 +61,7 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/produ
   const name = tr(locale, product.nameEn, product.nameHi);
   const altName = locale === 'hi' ? product.nameEn : product.nameHi;
   const comingSoon = product.status === 'COMING_SOON' || product.variants.length === 0;
-  const images: GalleryImage[] = product.images.map((i) => ({ url: i.url, alt: tr(locale, i.altEn, i.altHi), kind: i.kind }));
+  const images: GalleryImage[] = product.images.map((i) => ({ url: i.url, alt: tr(locale, i.altEn, i.altHi), kind: i.kind, label: i.label }));
   const faqs = (Array.isArray(product.faqs) ? product.faqs : []) as Faq[];
   const customerCare = product.customerCareText || `${contact.customerCarePhone} · ${contact.customerCareEmail}`;
   const categoryName = tr(locale, product.category.nameEn, product.category.nameHi);
@@ -117,10 +118,11 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/produ
               name={name}
               variants={product.variants.map((v) => ({ id: v.id, label: v.label, weightGrams: v.weightGrams, pricePaise: v.pricePaise, mrpPaise: v.mrpPaise, stock: v.stock }))}
               subscription={{ enabled: features.subscriptions, discountPercent: subscription.discountPercent, intervalsDays: subscription.intervalsDays }}
+              introductory={features.introductoryPrice}
             />
           )}
 
-          {!comingSoon ? <PincodeCheck showPayment={features.onlineCheckout} /> : null}
+          {!comingSoon ? <PincodeCheck showPayment={onlineCheckoutOn(features)} /> : null}
         </div>
       </div>
 

@@ -7,11 +7,13 @@ import { Link } from '@/i18n/navigation';
 import { tr } from '@/lib/i18n-fields';
 import { discountPercent, formatPaise, pricePer100g } from '@/lib/money';
 import type { ProductCardData } from '@/server/services/catalog.service';
+import { getSetting } from '@/server/settings';
 import { AddToCartButton } from './AddToCartButton';
 
 /** Product card: image, discount chip, name + Hindi name, size, price, struck MRP, ₹/100 g incl. GST, Add. */
 /** `headingLevel` 2 where the grid sits directly under the page h1 (shop, search); 3 inside titled sections. */
-export function ProductCard({ product, priority = false, headingLevel = 3 }: { product: ProductCardData; priority?: boolean; headingLevel?: 2 | 3 }) {
+/** `introductory` (Setting features.introductoryPrice) labels a below-MRP price as the launch offer. */
+export function ProductCard({ product, priority = false, headingLevel = 3, introductory = false }: { product: ProductCardData; priority?: boolean; headingLevel?: 2 | 3; introductory?: boolean }) {
   const H = headingLevel === 2 ? 'h2' : 'h3';
   const locale = useLocale();
   const t = useTranslations('common');
@@ -48,6 +50,7 @@ export function ProductCard({ product, priority = false, headingLevel = 3 }: { p
           <>
             <p className="text-[0.95rem] text-ink-muted">{v.label}</p>
             <div className="mt-auto pt-2">
+              {introductory && off > 0 ? <p className="text-sm font-semibold text-earth-600">{t('introductoryPrice')}</p> : null}
               <Price pricePaise={v.pricePaise} mrpPaise={v.mrpPaise} />
               <p className="text-sm text-ink-muted">
                 {t('perHundredGrams', { price: formatPaise(pricePer100g(v.pricePaise, v.weightGrams)) })} · {t('inclGst')}
@@ -65,12 +68,13 @@ export function ProductCard({ product, priority = false, headingLevel = 3 }: { p
   );
 }
 
-export function ProductGrid({ products, priorityCount = 0, headingLevel = 3 }: { products: ProductCardData[]; priorityCount?: number; headingLevel?: 2 | 3 }) {
+export async function ProductGrid({ products, priorityCount = 0, headingLevel = 3 }: { products: ProductCardData[]; priorityCount?: number; headingLevel?: 2 | 3 }) {
+  const { introductoryPrice } = await getSetting('features');
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
       {products.map((p, i) => (
         <li key={p.id}>
-          <ProductCard product={p} priority={i < priorityCount} headingLevel={headingLevel} />
+          <ProductCard product={p} priority={i < priorityCount} headingLevel={headingLevel} introductory={introductoryPrice} />
         </li>
       ))}
     </ul>

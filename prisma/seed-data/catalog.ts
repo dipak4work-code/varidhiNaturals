@@ -38,13 +38,27 @@ export interface SeedProduct {
   gstRate: number;
   faqs: Faq[];
   variants: Array<{ sku: string; label: string; weightGrams: number; mrp: number; price: number; stock: number }>;
+  /**
+   * Real pack photos, one per pack size, from assets-input/<file>.png (→ /images/products/<file>-front-*.webp).
+   * When processed, they replace the seed's FRONT image(s); `label` is shown under the gallery thumbnail.
+   */
+  packImages?: Array<{ file: string; label: string }>;
 }
+
+const storeOil = {
+  storageEn: 'Store in a cool, dry place away from direct sunlight. Close the cap tightly after use.',
+  storageHi: 'ठंडी, सूखी जगह पर सीधी धूप से दूर रखें। इस्तेमाल के बाद ढक्कन कसकर बंद करें।',
+};
 
 const storeDry = {
   storageEn: 'Store in a cool, dry place in an airtight container. Use a dry spoon.',
   storageHi: 'ठंडी, सूखी जगह पर हवाबंद डिब्बे में रखें। सूखे चम्मच का प्रयोग करें।',
 };
 
+/**
+ * Prices: MRP = printed pack MRP (supplier invoice, Dec 2026); price = owner's launch offer (2026-12-22).
+ * The site must never show a price above the printed MRP (Legal Metrology).
+ */
 export const products: SeedProduct[] = [
   {
     slug: 'jaggery-powder',
@@ -76,7 +90,7 @@ export const products: SeedProduct[] = [
         aHi: 'गैस बंद करने के बाद डालें और चलाएँ। इससे दूध नहीं फटता।',
       },
     ],
-    variants: [{ sku: 'JP-1KG', label: '1 kg', weightGrams: 1000, mrp: 199, price: 185, stock: 100 }],
+    variants: [{ sku: 'JP-1KG', label: '1 kg', weightGrams: 1000, mrp: 130, price: 95, stock: 100 }],
   },
   {
     slug: 'desi-gud',
@@ -97,14 +111,11 @@ export const products: SeedProduct[] = [
     ingredientsHi: 'गुड़ (गन्ना)',
     ...storeDry,
     bestBeforeText: '9 months from the date of packaging',
-    netQuantityText: '500 g / 1 kg (as selected)',
+    netQuantityText: '1 kg',
     hsnCode: '1701',
     gstRate: 5,
     faqs: [],
-    variants: [
-      { sku: 'DG-500G', label: '500 g', weightGrams: 500, mrp: 99, price: 95, stock: 100 },
-      { sku: 'DG-1KG', label: '1 kg', weightGrams: 1000, mrp: 180, price: 169, stock: 100 },
-    ],
+    variants: [{ sku: 'DG-1KG', label: '1 kg', weightGrams: 1000, mrp: 150, price: 110, stock: 100 }], // 500 g dropped (owner, 2026-12-22)
   },
   {
     slug: 'premium-brown-sugar',
@@ -128,7 +139,7 @@ export const products: SeedProduct[] = [
     hsnCode: '1701',
     gstRate: 5,
     faqs: [],
-    variants: [{ sku: 'BS-1KG', label: '1 kg', weightGrams: 1000, mrp: 190, price: 175, stock: 100 }],
+    variants: [{ sku: 'BS-1KG', label: '1 kg', weightGrams: 1000, mrp: 150, price: 110, stock: 100 }],
   },
   {
     slug: 'desi-khand',
@@ -152,7 +163,7 @@ export const products: SeedProduct[] = [
     hsnCode: '1701',
     gstRate: 5,
     faqs: [],
-    variants: [{ sku: 'DK-1KG', label: '1 kg', weightGrams: 1000, mrp: 199, price: 185, stock: 100 }],
+    variants: [{ sku: 'DK-1KG', label: '1 kg', weightGrams: 1000, mrp: 150, price: 110, stock: 100 }],
   },
   {
     slug: 'himalayan-pink-salt',
@@ -184,7 +195,7 @@ export const products: SeedProduct[] = [
         aHi: 'नहीं। यह बिना अतिरिक्त आयोडीन वाला सेंधा नमक है।',
       },
     ],
-    variants: [{ sku: 'PS-1KG', label: '1 kg', weightGrams: 1000, mrp: 130, price: 119, stock: 100 }],
+    variants: [{ sku: 'PS-1KG', label: '1 kg', weightGrams: 1000, mrp: 95, price: 70, stock: 100 }],
   },
   {
     slug: 'kachi-ghani-mustard-oil',
@@ -193,22 +204,86 @@ export const products: SeedProduct[] = [
     sortOrder: 6,
     nameEn: 'Kachi Ghani Mustard Oil',
     nameHi: 'कच्ची घानी सरसों तेल',
-    shortEn: 'Coming soon',
-    shortHi: 'जल्द आ रहा है',
-    descriptionEn: 'Cold-pressed (kachi ghani) mustard oil. Price and pack size will be announced soon.',
-    descriptionHi: 'कच्ची घानी सरसों का तेल। कीमत और पैक साइज़ जल्द घोषित होंगे।',
-    howToUseEn: 'For tadka, pickles and everyday cooking.',
-    howToUseHi: 'तड़के, अचार और रोज़ के खाने के लिए।',
+    shortEn: 'Cold-pressed mustard oil in 500 ml, 1 L and 5 L',
+    shortHi: 'कच्ची घानी सरसों तेल, 500 ml, 1 लीटर और 5 लीटर में',
+    descriptionEn:
+      'Kachi ghani (cold-pressed) mustard oil with the sharp aroma mustard oil is known for. Coming in 500 ml and 1 L bottles and a 5 L can. Prices will be announced soon.',
+    descriptionHi: 'कच्ची घानी सरसों का तेल, सरसों की तीखी खुशबू के साथ। 500 ml और 1 लीटर बोतल और 5 लीटर कैन में आ रहा है। कीमत जल्द घोषित होगी।',
+    howToUseEn: 'For tadka, pickles, parathas and everyday cooking.',
+    howToUseHi: 'तड़के, अचार, पराठे और रोज़ के खाने के लिए।',
     ingredientsEn: 'Mustard oil',
     ingredientsHi: 'सरसों का तेल',
-    storageEn: 'Store away from direct sunlight. Close the cap after use.',
-    storageHi: 'सीधी धूप से दूर रखें। इस्तेमाल के बाद ढक्कन बंद करें।',
+    ...storeOil,
     bestBeforeText: 'To be confirmed',
-    netQuantityText: 'To be confirmed',
+    netQuantityText: '500 ml, 1 L, 5 L',
     hsnCode: '1514',
     gstRate: 5,
     faqs: [],
     variants: [],
+    packImages: [
+      { file: 'kachi-ghani-mustard-oil-1l', label: '1 L' },
+      { file: 'kachi-ghani-mustard-oil-500ml', label: '500 ml' },
+      { file: 'kachi-ghani-mustard-oil-5l', label: '5 L' },
+    ],
+  },
+  {
+    slug: 'cold-pressed-sesame-oil',
+    category: 'oils',
+    status: 'COMING_SOON',
+    sortOrder: 7,
+    nameEn: 'Cold Pressed Sesame Oil',
+    nameHi: 'कोल्ड प्रेस्ड तिल का तेल',
+    shortEn: 'Til oil in 250 ml, 500 ml and 1 L',
+    shortHi: 'तिल का तेल, 250 ml, 500 ml और 1 लीटर में',
+    descriptionEn:
+      'Cold-pressed sesame (til) oil with a nutty aroma. Coming in 250 ml, 500 ml and 1 L bottles. Prices will be announced soon.',
+    descriptionHi: 'सौंधी खुशबू वाला कोल्ड प्रेस्ड तिल का तेल। 250 ml, 500 ml और 1 लीटर बोतल में आ रहा है। कीमत जल्द घोषित होगी।',
+    howToUseEn: 'For tadka, chutneys, sweets and everyday cooking.',
+    howToUseHi: 'तड़के, चटनी, मिठाई और रोज़ के खाने के लिए।',
+    ingredientsEn: 'Sesame oil. Allergen: contains sesame.',
+    ingredientsHi: 'तिल का तेल। एलर्जन: इसमें तिल है।',
+    ...storeOil,
+    bestBeforeText: 'To be confirmed',
+    netQuantityText: '250 ml, 500 ml, 1 L',
+    hsnCode: '1515',
+    gstRate: 5,
+    faqs: [],
+    variants: [],
+    packImages: [
+      { file: 'cold-pressed-sesame-oil-1l', label: '1 L' },
+      { file: 'cold-pressed-sesame-oil-500ml', label: '500 ml' },
+      { file: 'cold-pressed-sesame-oil-250ml', label: '250 ml' },
+    ],
+  },
+  {
+    slug: 'wood-pressed-groundnut-oil',
+    category: 'oils',
+    status: 'COMING_SOON',
+    sortOrder: 8,
+    nameEn: 'Wood Pressed Groundnut Oil',
+    nameHi: 'लकड़ी घानी मूंगफली तेल',
+    shortEn: 'Groundnut oil in 500 ml, 1 L, 5 L and 15 L',
+    shortHi: 'मूंगफली का तेल, 500 ml, 1 लीटर, 5 लीटर और 15 लीटर में',
+    descriptionEn:
+      'Groundnut (peanut) oil pressed in a wooden ghani. Coming in 500 ml and 1 L bottles, a 5 L can and a 15 L tin. Prices will be announced soon.',
+    descriptionHi: 'लकड़ी की घानी में निकाला गया मूंगफली का तेल। 500 ml और 1 लीटर बोतल, 5 लीटर कैन और 15 लीटर टिन में आ रहा है। कीमत जल्द घोषित होगी।',
+    howToUseEn: 'For frying, sabzi, farsan and everyday cooking.',
+    howToUseHi: 'तलने, सब्ज़ी, फरसाण और रोज़ के खाने के लिए।',
+    ingredientsEn: 'Groundnut oil. Allergen: contains peanut.',
+    ingredientsHi: 'मूंगफली का तेल। एलर्जन: इसमें मूंगफली है।',
+    ...storeOil,
+    bestBeforeText: 'To be confirmed',
+    netQuantityText: '500 ml, 1 L, 5 L, 15 L',
+    hsnCode: '1508',
+    gstRate: 5,
+    faqs: [],
+    variants: [],
+    packImages: [
+      { file: 'wood-pressed-groundnut-oil-1l', label: '1 L' },
+      { file: 'wood-pressed-groundnut-oil-500ml', label: '500 ml' },
+      { file: 'wood-pressed-groundnut-oil-5l', label: '5 L' },
+      { file: 'wood-pressed-groundnut-oil-15l', label: '15 L' },
+    ],
   },
 ];
 
@@ -217,11 +292,11 @@ export const combos = [
     slug: 'family-monthly-pack',
     nameEn: 'Family Monthly Pack / Festival Gift Box',
     nameHi: 'फैमिली मंथली पैक / त्योहार गिफ्ट बॉक्स',
-    descriptionEn: 'One of each: Desi Gud 1 kg, Jaggery Powder 1 kg, Desi Khand 1 kg, Brown Sugar 1 kg and Pink Salt 1 kg. Free delivery. Add a gift message at checkout.',
-    descriptionHi: 'हर एक का 1 पैक: देसी गुड़, गुड़ पाउडर, देसी खांड, ब्राउन शुगर और सेंधा नमक (1 किग्रा)। मुफ़्त डिलीवरी। चेकआउट पर गिफ्ट मैसेज जोड़ें।',
-    price: 789,
-    compareAt: 833,
-    badge: 'bestValue',
+    descriptionEn: 'One of each: Desi Gud 1 kg, Jaggery Powder 1 kg, Desi Khand 1 kg, Brown Sugar 1 kg and Pink Salt 1 kg. Free delivery. Add a gift message when you order.',
+    descriptionHi: 'हर एक का 1 पैक: देसी गुड़, गुड़ पाउडर, देसी खांड, ब्राउन शुगर और सेंधा नमक (1 किग्रा)। मुफ़्त डिलीवरी। ऑर्डर करते समय गिफ्ट मैसेज जोड़ें।',
+    price: 495, // = sum of launch prices; no extra combo discount (owner, 2026-12-22)
+    compareAt: 495,
+    badge: null, // was 'bestValue'; dropped while combos carry no extra discount (owner, 2026-12-22)
     isGiftBox: true,
     freeDelivery: true,
     sortOrder: 1,
@@ -233,8 +308,8 @@ export const combos = [
     nameHi: 'हेल्दी किचन स्टार्टर किट',
     descriptionEn: 'Jaggery Powder 1 kg, Brown Sugar 1 kg and Pink Salt 1 kg: the three swaps most kitchens start with.',
     descriptionHi: 'गुड़ पाउडर, ब्राउन शुगर और सेंधा नमक (1 किग्रा प्रत्येक): ज़्यादातर रसोई की पहली तीन अदला-बदली।',
-    price: 449,
-    compareAt: 479,
+    price: 275,
+    compareAt: 275,
     badge: null,
     isGiftBox: false,
     freeDelivery: false,
@@ -245,15 +320,15 @@ export const combos = [
     slug: 'chai-swap-kit',
     nameEn: 'Chai Swap Kit',
     nameHi: 'चाय स्वैप किट',
-    descriptionEn: 'Jaggery Powder 1 kg and Desi Gud 500 g for gud wali chai every morning.',
-    descriptionHi: 'रोज़ सुबह गुड़ वाली चाय के लिए गुड़ पाउडर 1 किग्रा और देसी गुड़ 500 ग्राम।',
-    price: 269,
-    compareAt: 280,
+    descriptionEn: 'Jaggery Powder 1 kg and Desi Gud 1 kg for gud wali chai every morning.',
+    descriptionHi: 'रोज़ सुबह गुड़ वाली चाय के लिए गुड़ पाउडर 1 किग्रा और देसी गुड़ 1 किग्रा।',
+    price: 205,
+    compareAt: 205,
     badge: null,
     isGiftBox: false,
     freeDelivery: false,
     sortOrder: 3,
-    items: [['JP-1KG', 1], ['DG-500G', 1]] as const,
+    items: [['JP-1KG', 1], ['DG-1KG', 1]] as const,
   },
   {
     slug: 'uttarayan-gud-pack',
@@ -263,8 +338,8 @@ export const combos = [
     descriptionHi: 'तिल-गुड़ चिक्की और लड्डू के लिए देसी गुड़ 1 किग्रा के दो पैक, रेसिपी कार्ड के साथ।',
     extraItemsEn: '+ recipe card',
     extraItemsHi: '+ रेसिपी कार्ड',
-    price: 329,
-    compareAt: 338,
+    price: 220,
+    compareAt: 220,
     badge: 'seasonal',
     isGiftBox: false,
     freeDelivery: false,

@@ -238,6 +238,7 @@ model ProductImage {
   productId String
   product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
   url       String // storage key or public path
+  label     String? // shown under the gallery thumbnail instead of the kind, e.g. a pack size ("500 ml")
   altEn     String
   altHi     String?
   kind      ImageKind

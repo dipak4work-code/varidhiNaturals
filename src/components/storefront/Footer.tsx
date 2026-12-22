@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { CookieSettingsButton } from './CookieSettingsButton';
 import { getSettings } from '@/server/services/settings.service';
+import { onlineCheckoutOn } from '@/server/ordering-mode';
 
 /**
  * Footer carries the legally required seller details (Consumer Protection (E-Commerce) Rules):
@@ -86,7 +87,7 @@ export async function Footer() {
           </div>
           <div>
             <h2 className="font-heading text-base font-semibold text-paper">{t('weAccept')}</h2>
-            <p className="mt-2">{features.onlineCheckout ? t('paymentMethods') : t('paymentOffline')}</p>
+            <p className="mt-2">{onlineCheckoutOn(features) ? t('paymentMethods') : t('paymentOffline')}</p>
           </div>
           {contact.isPlaceholder ? <p className="text-sm text-paper/70 md:col-span-3">{t('placeholderNotice')}</p> : null}
         </div>

@@ -24,10 +24,13 @@ export function ProductPurchase({
   name,
   variants,
   subscription,
+  introductory = false,
 }: {
   name: string;
   variants: PurchaseVariant[];
   subscription: { enabled: boolean; discountPercent: number; intervalsDays: number[] };
+  /** Setting features.introductoryPrice: label a below-MRP price as the launch offer. */
+  introductory?: boolean;
 }) {
   const t = useTranslations('product');
   const tc = useTranslations('common');
@@ -75,6 +78,9 @@ export function ProductPurchase({
       )}
 
       <div>
+        {introductory && off > 0 ? (
+          <p className="mb-2 w-fit rounded-pill bg-lime-500 px-3 py-1 text-sm font-semibold text-leaf-950">{t('introductoryPrice')}</p>
+        ) : null}
         <Price pricePaise={v.pricePaise} mrpPaise={v.mrpPaise} size="lg" />
         <p className="mt-1 text-[0.95rem] text-ink-muted">
           {t('inclTaxes')}

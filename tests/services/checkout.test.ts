@@ -63,7 +63,7 @@ describe('cart', () => {
     const view = await getCartView(owner);
     expect(view.lines).toHaveLength(1);
     expect(view.count).toBe(3);
-    expect(view.totals!.subtotalPaise).toBe(3 * 18500);
+    expect(view.totals!.subtotalPaise).toBe(3 * 9500);
 
     await expect(addToCart(owner, { variantId: await variantId('JP-1KG'), qty: 8 })).rejects.toMatchObject({ code: 'cart.qtyLimit' });
     await db.variant.update({ where: { sku: 'JP-1KG' }, data: { stock: 2 } });
@@ -85,11 +85,11 @@ describe('cart', () => {
   });
 
   it('applies a valid coupon and refuses one below its minimum order', async () => {
-    const small = await guestCart([{ sku: 'PS-1KG' }]); // ₹119 < ₹299 minimum
+    const small = await guestCart([{ sku: 'PS-1KG' }]); // ₹70 < ₹299 minimum
     expect(await applyCoupon(small, { code: 'test10' })).toMatchObject({ applied: false, rejection: 'MIN_ORDER' });
-    const big = await guestCart([{ sku: 'JP-1KG', qty: 2 }]);
-    expect(await applyCoupon(big, { code: 'TEST10' })).toMatchObject({ applied: true, discountPaise: 3700 });
-    expect((await getCartView(big)).totals!.discountPaise).toBe(3700);
+    const big = await guestCart([{ sku: 'JP-1KG', qty: 4 }]); // ₹380
+    expect(await applyCoupon(big, { code: 'TEST10' })).toMatchObject({ applied: true, discountPaise: 3800 });
+    expect((await getCartView(big)).totals!.discountPaise).toBe(3800);
   });
 
   it('merges a guest cart into the user cart on login', async () => {
@@ -111,7 +111,7 @@ describe('checkout quote', () => {
     expect(q.cod.allowed).toBe(true);
     expect(q.cart.totals!.deliveryFeePaise).toBe(3000);
     expect(q.cart.totals!.codFeePaise).toBe(4900);
-    expect(q.cart.totals!.grandTotalPaise).toBe(11900 + 3000 + 4900);
+    expect(q.cart.totals!.grandTotalPaise).toBe(7000 + 3000 + 4900);
 
     const fam = await guestCart([{ combo: 'family-monthly-pack' }]);
     const qf = await quoteCheckout(fam, { pincode: '400001', paymentMethod: 'UPI' });
@@ -122,7 +122,7 @@ describe('checkout quote', () => {
     const owner = await guestCart([{ sku: 'JP-1KG' }]);
     expect((await quoteCheckout(owner, { pincode: '302001', paymentMethod: 'COD' })).cod).toMatchObject({ allowed: false, reason: 'REGION_NOT_ALLOWED' });
     expect((await quoteCheckout(owner, { pincode: '380015', paymentMethod: 'COD' })).cod.allowed).toBe(true);
-    const big = await guestCart([{ sku: 'JP-1KG', qty: 10 }, { sku: 'DK-1KG', qty: 10 }]);
+    const big = await guestCart([{ sku: 'JP-1KG', qty: 10 }, { sku: 'DK-1KG', qty: 10 }, { sku: 'BS-1KG', qty: 10 }]); // ₹3,150
     expect((await quoteCheckout(big, { pincode: '380015', paymentMethod: 'COD' })).cod).toMatchObject({ allowed: false, reason: 'OVER_LIMIT' });
   });
 });
@@ -226,14 +226,14 @@ describe('place order', () => {
   });
 
   it('expired unpaid orders are cancelled and stock is released once', async () => {
-    const owner = await guestCart([{ sku: 'DG-500G', qty: 3 }]);
-    const before = await stockOf('DG-500G');
+    const owner = await guestCart([{ sku: 'DG-1KG', qty: 3 }]);
+    const before = await stockOf('DG-1KG');
     const res = await placeOrder(GUEST, owner, address());
-    expect(await stockOf('DG-500G')).toBe(before - 3);
+    expect(await stockOf('DG-1KG')).toBe(before - 3);
     await db.order.update({ where: { id: res.orderId }, data: { createdAt: new Date(Date.now() - 31 * 60_000) } });
     expect(await cancelExpiredPendingOrders(SYSTEM)).toBe(1);
     expect(await cancelExpiredPendingOrders(SYSTEM)).toBe(0);
-    expect(await stockOf('DG-500G')).toBe(before);
+    expect(await stockOf('DG-1KG')).toBe(before);
     await expect(mockPay({ actor: GUEST, guestOrderIds: [res.orderId] }, res.orderNumber, 'success')).rejects.toMatchObject({ code: 'payment.notPending' });
   });
 

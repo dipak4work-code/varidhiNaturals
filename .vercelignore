@@ -1,0 +1,14 @@
+/node_modules
+/.next
+/tools
+/assets-input
+/storage
+/backups
+/test-results
+/playwright-report
+/.lighthouseci
+/coverage
+/.env
+/.env.*
+!/.env.example
+*.tsbuildinfo

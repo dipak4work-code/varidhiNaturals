@@ -79,6 +79,8 @@ export const featuresSchema = z.object({
   guestCheckout: z.boolean(),
   /** false = no online checkout/payment: the cart sends the order to WhatsApp and payment is taken offline. */
   onlineCheckout: z.boolean().default(false),
+  /** Labels prices below MRP as a "Special introductory price" (owner, 2026-12-22, launch offer). */
+  introductoryPrice: z.boolean().default(true),
 });
 
 export const referralSchema = z.object({
@@ -187,11 +189,12 @@ export const SETTING_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   offerStrip: {
     isActive: true,
     messages: [
+      { en: 'Special introductory prices on all products', hi: 'सभी उत्पादों पर विशेष शुरुआती कीमत' },
       { en: 'Free delivery on orders of ₹999 and above', hi: '₹999 और उससे अधिक के ऑर्डर पर मुफ़्त डिलीवरी' },
       { en: 'Udaipur & Ahmedabad: free local delivery above ₹599', hi: 'उदयपुर और अहमदाबाद: ₹599 से ऊपर मुफ़्त लोकल डिलीवरी' },
     ],
   },
-  features: { subscriptions: false, referral: false, reviews: true, guestCheckout: true, onlineCheckout: false }, // owner 2026-12-09: orders on WhatsApp, payment offline
+  features: { subscriptions: false, referral: false, reviews: true, guestCheckout: true, onlineCheckout: false, introductoryPrice: true }, // owner 2026-12-09: orders on WhatsApp, payment offline
   referral: { rewardPaise: 3000, minOrderPaise: 69900 },
   checkout: { pendingPaymentMinutes: 30, maxQtyPerLine: 10, giftMessageMaxLength: 200 },
   shipping: {

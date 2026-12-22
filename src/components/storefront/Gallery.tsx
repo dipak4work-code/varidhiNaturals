@@ -7,6 +7,8 @@ export interface GalleryImage {
   url: string;
   alt: string;
   kind: 'FRONT' | 'BACK_LABEL' | 'TEXTURE' | 'IN_USE' | 'IN_HAND';
+  /** Overrides the kind caption, e.g. a pack size ("500 ml"). */
+  label?: string | null;
 }
 
 const KIND_KEY = { FRONT: 'front', BACK_LABEL: 'backLabel', TEXTURE: 'texture', IN_USE: 'inUse', IN_HAND: 'inHand' } as const;
@@ -35,12 +37,12 @@ export async function Gallery({ id, images, tinted }: { id: string; images: Gall
                 type="button"
                 data-gallery-thumb={i}
                 aria-pressed={i === 0}
-                aria-label={`${t(KIND_KEY[img.kind])}: ${t('photoOf', { index: i + 1, total: images.length })}`}
+                aria-label={`${img.label ?? t(KIND_KEY[img.kind])}: ${t('photoOf', { index: i + 1, total: images.length })}`}
                 className="relative block size-20 overflow-hidden rounded-xl border-2 border-line bg-paper aria-pressed:border-leaf-900"
               >
                 <Img src={img.url} alt="" fill sizes="80px" className="object-contain p-1.5" />
               </button>
-              <span className="mt-1 block text-center text-xs text-ink-muted">{t(KIND_KEY[img.kind])}</span>
+              <span className="mt-1 block text-center text-xs text-ink-muted">{img.label ?? t(KIND_KEY[img.kind])}</span>
             </li>
           ))}
         </ul>
